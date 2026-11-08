@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.3.4 — 2026-11-08
+- Fix, Money SMS feed: new messages were not being read, with no warning anywhere, because `scripts/sms-watch.mjs`
+  was never scheduled.
+  The hub now runs the watcher itself every 10 minutes (routine `money.sms_watch`, code in `src/skills/money/smswatch.js`,
+  shared with the script). It also reads messages Messages keeps only in `attributedBody` (newer macOS leaves `text` empty for
+  some; the old watcher skipped them), and ignores outgoing ones. When it cannot read `chat.db` (no Full Disk Access for the app
+  the hub runs under) the routine fails with that reason and the Money skill turns red ("SMS feed down since …") instead of
+  staying green on a stale ledger. `sms-watch.mjs --since <date>` re-reads from a date; nothing is logged twice.
+  Off with `money.sms_watch: false`. Docs: `docs/SETUP.md` step 7.
+
+## 0.3.3 — 2026-11-08
+- Fix, Money: some message wordings were not counted, and some payments that never happened were.
+  - MTN's newer wording puts the currency after the amount ("You have transferred 150 ZMW to ..."); every pattern read
+    "ZMW 150", so transfers to people, agent cash-outs and "Your payment of ... has been completed" were all kept raw. The MTN
+    and Airtel parsers now turn "150 ZMW" into "ZMW 150" first (an amount that already has the currency in front is left
+    alone), which also lets more messages give their balance.
+  - New readings: FNB card-hold reversals (money back), FNB "Approved for Purchase", FNB airtime, Stanbic loan recoveries
+    (account read from "AccNr XX1234"), Airtel loans credited and repaid, Airtel loyalty credits.
+  - Not transactions, now refused: payments that failed, were refused or are only initiated (for example MTN "Payment ... failed"
+    messages), airtime received, loan status notices, Airtel cash pick-ups, a scheduled FNB order.
+  - Second messages about one payment are not counted twice: an Airtel ZESCO token (its payment arrives as its own message, same
+    TrxID), MTN's merchant "You have paid ... Merchant Code" (always followed by "Your payment of ... to <payee>"), the second
+    voucher message, and MTN's two wordings of one payment confirmation (the ledger keeps the first of the same wallet, direction
+    and amount within 3 minutes, unless both carry different references).
+  - An FNB alert naming MTN as the merchant ("reserved for purchase @ Mtn", airtime) was read by the MTN parser; FNB alerts are
+    now read as FNB first.
+  - The raw log keeps each distinct message once (a re-run no longer adds copies; index on sender and text); a re-read message
+    fills in a balance its row lacked.
+- Data: a re-read message keeps its ledger id; rows that were wrong are kept and marked (`kind` not_a_transaction or
+  superseded, `direction` empty), never deleted. A second run adds nothing.
+
+## 0.3.2 — 2026-11-08
+- Fix, device installs (`scripts/uat-install.sh`): a device that is not yet in the team's signing profile (the iPad) could never
+  be added, because the build did not allow device registration; it now passes `-allowProvisioningDeviceRegistration`. `--check`
+  (and every run) now says whether Xcode has an Apple account signed in, when the signing profile expires (local time, hours
+  left) and which connected devices it covers, and a failed build that needs the account says so. Background: on a free
+  Personal Team every install is valid for 7 days from the profile's creation, and without an account in Xcode the cached
+  profile can be reused but never renewed: reinstalling does not move the expiry.
+
 ## 0.3.1 — 2026-11-07
 - Fix, Vercel: every Git deployment of the web app failed in about a second. The repository's `.vercelignore` keeps only `mockups/`
   (so nothing private is ever uploaded) and therefore also strips `.git`; `mockups/vercel.json`'s `ignoreCommand`
