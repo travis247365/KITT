@@ -69,7 +69,7 @@ export async function createApp({ skillsFilter } = {}) {
   async function statusText() {
     const h = await health();
     const bad = Object.entries(h.skills).filter(([, v]) => v && v.ok === false).map(([k]) => k);
-    return `Kit online, version ${version}. ${skills.length} skills loaded${failures.length ? `, ${failures.length} unavailable` : ''}. Brain ${h.brain.ok ? 'ready' : 'unavailable'}.${bad.length ? ` Attention: ${spokenList(bad)}.` : ''}`;
+    return `Kit online, version ${version}. ${skills.length} skills loaded${failures.length ? `, ${failures.length} unavailable` : ''}. Brain ${h.brain.ok === null ? 'idle' : h.brain.ok ? 'ready' : 'unavailable'}.${bad.length ? ` Attention: ${spokenList(bad)}.` : ''}`;
   }
 
   async function composeBrief(kind, { source = 'cli' } = {}) {

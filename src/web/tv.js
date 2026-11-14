@@ -80,7 +80,7 @@ html,body{margin:0;padding:0;background:#050507;color:#f2f2f2;height:100%;font-f
     </div>
     <div class="probs">${problemRows}${unavailRows}</div>
   </div>
-  <div class="footer">v${esc(s.version)} · brain ${s.brain && s.brain.ok ? 'ready' : 'unavailable'} · refreshes every 60s</div>
+  <div class="footer">v${esc(s.version)} · brain ${s.brain && s.brain.ok === null ? 'idle' : s.brain && s.brain.ok ? 'ready' : 'unavailable'} · refreshes every 60s</div>
 </div>
 <script>
 function tick(){

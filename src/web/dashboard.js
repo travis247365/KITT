@@ -20,7 +20,7 @@ export async function renderDashboard(app) {
 .ok{color:var(--ok)}.bad{color:var(--bad);font-weight:500}code{font:13px ui-monospace,Menlo,monospace;background:#f4f6f8;padding:1px 4px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.tile{border:1px solid #e6e6e6;padding:12px}.tile b{display:block;font-size:22px;font-weight:700}
 @media (max-width:600px){body{padding:16px 12px}h1{font-size:22px}}
 </style></head><body>
-<div class="accent"></div><h1>KITT</h1><p class="sub">Version ${esc(h.version)} · brain ${h.brain.ok ? 'ready' : 'unavailable'} (${esc(h.brain.detail || h.brain.provider || '')}) · push ${h.notifier.push ? 'on' : 'off'} · email ${h.notifier.email ? 'on' : 'off'} · Composio ${h.composio ? 'present' : 'missing'}</p>
+<div class="accent"></div><h1>KITT</h1><p class="sub">Version ${esc(h.version)} · brain ${h.brain.ok === null ? 'idle' : h.brain.ok ? 'ready' : 'unavailable'} (${esc(h.brain.detail || h.brain.provider || '')}) · push ${h.notifier.push ? 'on' : 'off'} · email ${h.notifier.email ? 'on' : 'off'} · Composio ${h.composio ? 'present' : 'missing'}</p>
 <div class="grid"><div class="tile"><span>Skills loaded</span><b>${app.skillList.length}</b></div><div class="tile"><span>Unavailable</span><b>${app.failures.length}</b></div><div class="tile"><span>Pending confirmations</span><b>${h.pending.length}</b></div><div class="tile"><span>Routines</span><b>${h.routines.length}</b></div></div>
 <h2>Skills</h2><table><tr><th>Skill</th><th>State</th><th>Detail</th></tr>${skillRows}</table>
 ${skillPanels.join('\n')}

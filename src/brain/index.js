@@ -17,9 +17,10 @@ export function createBrain({ secrets, config, paths }) {
   else provider = createClaudeCli({ brainDir: paths.brainDir, defaultModel: models.fast, timeoutMs: cfg.timeoutMs || 90000 });
   const fallback = provider.name === 'claude-cli' && apiKey ? createAnthropicApi({ apiKey, defaultModel: models.fast }) : null;
 
-  let healthCache = { at: 0, ok: null, detail: '' };
+  // The outcome of the last REAL brain call (classify, speak, extract, ask), kept so that health can be answered for free.
+  let lastCall = null;   // { at, ok, ms, detail }
 
-  async function ask(opts) {
+  async function complete(opts) {
     const o = { ...opts, model: models[opts.tier] || opts.model || models.fast };
     try { return await provider.complete(o); }
     catch (e) {
@@ -27,6 +28,17 @@ export function createBrain({ secrets, config, paths }) {
         log.warn('brain primary failed; using API fallback', { kind: e.kind, err: e.message });
         return fallback.complete(o);
       }
+      throw e;
+    }
+  }
+
+  async function ask(opts) {
+    try {
+      const r = await complete(opts);
+      lastCall = { at: Date.now(), ok: true, ms: r.ms, detail: '' };
+      return r;
+    } catch (e) {
+      lastCall = { at: Date.now(), ok: false, ms: e.ms, detail: `${e.kind || 'error'}: ${e.message}` };
       throw e;
     }
   }
@@ -54,13 +66,27 @@ export function createBrain({ secrets, config, paths }) {
     return r.structured || safeParse(r.text);
   }
 
+  function ageText(at) {
+    const min = Math.round((Date.now() - at) / 60000);
+    return min < 1 ? 'just now' : min < 90 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
+  }
+
+  /**
+   * PASSIVE by default: reports the outcome of the last real brain call and spends nothing.
+   * It used to run a real `claude -p` completion (cached 10 minutes) on every state fetch, so every polling client cost model tokens
+   * about every 10 minutes. `ok: null` means no real call has happened since the hub started: unknown, not down.
+   * `health(true)` is the explicit probe and the only path that spends a completion.
+   */
   async function health(force = false) {
-    if (!force && Date.now() - healthCache.at < 10 * 60 * 1000 && healthCache.ok !== null) return healthCache;
-    try {
-      const r = await ask({ system: 'Reply with exactly: OK', prompt: 'ping', tier: 'fast', timeoutMs: 45000 });
-      healthCache = { at: Date.now(), ok: /OK/.test(r.text), detail: `${provider.name} ${r.ms} ms`, provider: provider.name };
-    } catch (e) { healthCache = { at: Date.now(), ok: false, detail: `${e.kind}: ${e.message}`, provider: provider.name }; }
-    return healthCache;
+    if (force) {
+      try {
+        const r = await ask({ system: 'Reply with exactly: OK', prompt: 'ping', tier: 'fast', timeoutMs: 45000 });
+        lastCall = { at: Date.now(), ok: /OK/.test(r.text), ms: r.ms, detail: '' };
+      } catch { /* ask() recorded the failure */ }
+    }
+    if (!lastCall) return { at: 0, ok: null, detail: 'no call since the hub started', provider: provider.name };
+    const what = lastCall.ok ? `${provider.name}${lastCall.ms ? ` ${lastCall.ms} ms` : ''}` : lastCall.detail || `${provider.name} gave an unexpected answer`;
+    return { at: lastCall.at, ok: lastCall.ok, detail: `${what}, ${ageText(lastCall.at)}`, provider: provider.name };
   }
 
   return { provider: provider.name, models, ask, classify, speak, extract, health, raw: provider };

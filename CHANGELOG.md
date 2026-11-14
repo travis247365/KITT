@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.3 — 2026-11-14
+- Fix (spend, from an engineering and AI review): a status fetch no longer
+  spends a model call. `/v1/state` and the spoken status awaited `brain.health()`, which ran a real `claude -p` Haiku
+  completion (cached 10 minutes), so every polling client (the web client polls every 20 s while open) cost model tokens
+  about every 10 minutes. `brain.health()` is now passive: it reports the outcome and age of the last REAL brain call, and
+  `ok: null` ("no call since the hub started") when there has been none. `health(true)` is the explicit probe and the only
+  path that spends a completion. `brain.ok === null` reads "idle" on the dashboard, the TV page and in the spoken status,
+  not "unavailable"; the apps already treat only `ok == false` as a problem. New `test/brain_health.test.js` includes the
+  check that three `/v1/state` fetches and a `/healthz` spawn no claude process. The test suite itself no longer spawns the
+  real binary through the state route.
+
 ## 0.7.2 — 2026-11-14
 - Fix: Xcode 27.2 would not open `apps/KITT/KITT.xcodeproj` ("The reference "Fonts" is a member of more than one group").
   The tvOS target took the whole `KITTtv` folder while the iOS and Mac targets named `KITTtv/Fonts/Orbitron-Bold.ttf` on
