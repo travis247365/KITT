@@ -29,6 +29,8 @@ mockups/qa/visual/
 build/
 # your Apple Developer team id (see apps/KITT/Config/Signing.xcconfig)
 apps/KITT/Config/Signing.local.xcconfig
+# the cloud front door's address (hostname stays out of git and out of the public mirror)
+apps/KITT/Config/Cloud.local.xcconfig
 
 # Backups and the key to them (docs/BACKUP.md). The encrypted archives live in iCloud Drive › KITT, the passphrase only in
 # ~/.config/kitt/migration-passphrase.txt (and your password manager): none of it belongs in a repository, public or private.
